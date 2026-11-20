@@ -807,6 +807,14 @@ def extract_sephora_product_price(soup: BeautifulSoup) -> str:
     """
     Sale price is the first <b> in the price span; second <b> is the original price.
     """
+    for root in soup.select("main, [role='main'], [role='region']"):
+        text = " ".join(root.get_text(" ", strip=True).lower().split())
+        if any(message in text for message in (
+            "this item is temporarily out of stock.",
+            "this item is currently not available to ship to your shipping destination.",
+        )):
+            return "-1"
+
     price_el = soup.find(attrs={"data-at": "price"})
     if price_el:
         text = price_el.get_text(strip=True)

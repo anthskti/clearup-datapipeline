@@ -18,6 +18,21 @@ _NUMBERED_STEP_PREFIX = re.compile(r"^\d+\.\s*")
 _NUMBERED_STEP_INLINE = re.compile(r"\s+\d+\.\s+")
 
 
+def extract_price(soup: BeautifulSoup) -> str:
+    """Use explicit product availability messages; missing prices stay unknown."""
+    for root in soup.select("main, [role='main'], [role='region']"):
+        text = " ".join(root.get_text(" ", strip=True).lower().split())
+        if any(message in text for message in (
+            "this item is temporarily out of stock.",
+            "this item is currently not available to ship to your shipping destination.",
+        )):
+            return "-1"
+    price = soup.select_one("span[class*='sellingPrice']")
+    if price:
+        return price.get_text(" ", strip=True) or "N/A"
+    return "N/A"
+
+
 def classes_include_fragment(classes: object, fragment: str) -> bool:
     if not classes:
         return False

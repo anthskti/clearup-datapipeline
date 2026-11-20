@@ -25,3 +25,9 @@ Discovery only follows and exports English (`/en/`) product pages. `--max-pages`
 The discovery and product scrape commands log progress to the terminal and append to `run.log` beside each output CSV. Use `--log-level DEBUG` for Apify dataset page counts, URL filtering decisions, and additional Playwright navigation details. Default `INFO` logs run status and summary counts. Logs do not include the Apify token, ingredients, or full page content.
 
 The comparison writes new products in the standard Clearup CSV schema. Existing and uncertain matches go to separate CSVs with a reason and candidate details. Clearup matching uses brand and name, so inspect capacity differences and uncertain names before import.
+
+## Unavailable prices
+
+Explicit “This item is temporarily out of stock.” or “This item is currently not available to ship to your shipping destination.” messages inside main/product regions produce `price=-1`, including when a price is still displayed. A missing price without those messages stays `N/A`; failures keep their existing status. No CSV columns change. Messages outside those regions or different merchant wording are not classified as unavailable.
+
+Destination restrictions reflect the browser's current shipping destination; verify it is Canada before using these results for the Canadian catalog. The scraper does not infer the reason for a restriction.

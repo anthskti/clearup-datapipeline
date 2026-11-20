@@ -18,6 +18,7 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 from datascraper.taxonomy import extract_category, extract_labels, extract_skintype
 from datascraper.sources.v1.yesstyle.extractors import (
     extract_capacity,
+    extract_price,
     extract_country,
     extract_how_to_use,
     extract_images,
@@ -172,9 +173,7 @@ async def scrape_yesstyle_product(url: str, product_name: str | None = None) -> 
         "capacity": "N/A",
     }
 
-    price_el = soup.select_one(SELECTORS["price"])
-    if price_el:
-        data["price"] = price_el.get_text(" ", strip=True)
+    data["price"] = extract_price(soup)
 
     data["rating"] = extract_rating(soup)
     data["images"] = extract_images(soup)
