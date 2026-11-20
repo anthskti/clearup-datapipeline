@@ -1,5 +1,50 @@
 # Datascraper CLI cheat sheet
 
+## DATAPIPELINE
+
+apify product search
+```bash
+uv run datascraper discover yesstyle \
+  --input inputs/yesstyle/brand_pages.csv \
+  --output outputs/runs/<folder>/product_urls.csv \
+  --max-pages 100 \
+  --max-depth 3
+```
+Scrape 
+```bash
+uv run datascraper scrape yesstyle \
+  --input outputs/runs/<folder>/product_urls.csv \
+  --output outputs/runs/<folder>/products.csv \
+  --workers 2 \
+  --delay 5
+```
+
+Compare
+```bash
+uv run datascraper compare catalog \
+  --input outputs/runs/<folder>/products.csv \
+  --catalog outputs/catalog/master.csv \
+  --output-prefix outputs/runs/<folder>/comparison
+```
+
+Local AI Skin Type Search
+```bash
+uv run datascraper enrich skin-types \
+  --input outputs/runs/<folder>/comparison_new.csv \
+  --output outputs/runs/<folder>/products_enriched.csv
+```
+
+Upload Image + Final
+```bash
+uv run datascraper images ingest \
+  --input outputs/runs/<folder>/products_enriched.csv \
+  --output outputs/runs/<folder>/products.csv  
+```
+
+--
+
+## More Formal
+
 Run these commands from the repository root. The CLI does not load `.env`; source it in your shell when a command needs credentials. Files under `inputs/` and `outputs/` are local and gitignored.
 
 ## Keep one master catalog
@@ -98,7 +143,15 @@ The latter two files include `reviewReason` and matched catalog fields. Do not i
 
 ### 4. Infer skin types and `skinTypeSource`
 
-Start local Ollama and ensure the default `gemma4:12b-mlx` model is available. First inspect a five-product sample:
+Start Ollama through Homebrew and make sure the default model is installed. Start the service once per machine setup (it stays running in the background); pull the model only if it is missing from `ollama list`:
+
+```bash
+brew services start ollama
+ollama list
+ollama pull gemma4:12b-mlx
+```
+
+Then inspect a five-product sample:
 
 ```bash
 uv run datascraper enrich skin-types \

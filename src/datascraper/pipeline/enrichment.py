@@ -148,8 +148,10 @@ def enrich_skin_types(
                 "Input CSV must contain name, category, ingredients, and skinType columns"
             )
         fieldnames = list(reader.fieldnames)
-        if _SKIN_TYPE_SOURCE_FIELD not in fieldnames:
-            fieldnames.append(_SKIN_TYPE_SOURCE_FIELD)
+        fieldnames = [
+            field for field in fieldnames if field != _SKIN_TYPE_SOURCE_FIELD
+        ]
+        fieldnames.append(_SKIN_TYPE_SOURCE_FIELD)
         rows = [dict(row) for row in reader]
 
     infer_row = infer or (

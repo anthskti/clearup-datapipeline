@@ -17,6 +17,7 @@ APIFY_API = "https://api.apify.com/v2"
 ACTOR_ID = "apify~website-content-crawler"
 DATASET_PAGE_SIZE = 250
 PRODUCT_PATH_RE = re.compile(r"/info\.html/pid\.(\d+)", re.IGNORECASE)
+ENGLISH_PATH_RE = re.compile(r"^/en/", re.IGNORECASE)
 YESSTYLE_HOSTS = {"yesstyle.com", "www.yesstyle.com"}
 
 
@@ -34,7 +35,7 @@ def _canonical_product_url(raw_url: str) -> str | None:
         parts.hostname or ""
     ):
         return None
-    if not PRODUCT_PATH_RE.search(parts.path):
+    if not ENGLISH_PATH_RE.search(parts.path) or not PRODUCT_PATH_RE.search(parts.path):
         return None
     # YesStyle product IDs identify the page; drop tracking query strings and fragments.
     return urlunsplit(("https", (parts.hostname or "").casefold(), parts.path, "", ""))
@@ -110,7 +111,7 @@ def _product_page_globs(listing_url: str) -> list[dict[str, str]]:
     host = (urlsplit(listing_url).hostname or "www.yesstyle.com").casefold()
     hosts = {host, "www.yesstyle.com", "yesstyle.com"}
     return [
-        {"glob": f"https://{product_host}/**/info.html/pid.**"}
+        {"glob": f"https://{product_host}/en/**/info.html/pid.**"}
         for product_host in sorted(hosts)
     ]
 

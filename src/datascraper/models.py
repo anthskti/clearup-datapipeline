@@ -9,7 +9,6 @@ OUTPUT_FIELDS = [
     "category",
     "labels",
     "skinType",
-    "skinTypeSource",
     "country",
     "capacity",
     "price",
@@ -20,6 +19,7 @@ OUTPUT_FIELDS = [
     "url",
     "merchant",
     "status",
+    "skinTypeSource",
 ]
 
 
