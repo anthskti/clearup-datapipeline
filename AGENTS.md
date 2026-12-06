@@ -44,6 +44,8 @@ The work plan is [01-data-pipeline.md](./01-data-pipeline.md). Read it before st
 | `src/datascraper/pipeline/refresh.py`              | Read-only Clearup listing refresh and four-column refresh CSV.                                                                                            |
 | `src/datascraper/pipeline/images.py`               | Image download, WebP conversion, R2 ingest, and resumable CSV transformation.                                                                            |
 | `src/datascraper/storage/`                         | PostgreSQL read access and Cloudflare R2 client using its S3-compatible API.                                                                              |
+| `src/datascraper/workspace/`                       | Local JSON bridge, catalog snapshots, persisted review batches, and approved CSV export. Database access remains read-only.                               |
+| `frontend/`                                       | Bun/Next.js local review UI. Thin API routes invoke the Python workspace bridge; `bun --cwd frontend run dev` serves `127.0.0.1:3001`.                    |
 | `inputs/`, `outputs/`                              | Data (gitignored). Inputs contain maintained seeds, legacy inputs, and references. Outputs contain the catalog, refreshes, progress, and per-run artifacts. |
 | `docs/`, `extra/`                                  | Gitignored scratch notes and sample HTML. Not authoritative; don't commit to them.                                                                       |
 

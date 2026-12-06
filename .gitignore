@@ -20,6 +20,12 @@ dist/
 __pycache__/
 *.egg-info/
 
+# Local review frontend
+frontend/node_modules/
+frontend/.next/
+frontend/*.tsbuildinfo
+frontend/.env*
+
 # example html file
 joseonofbeauty.html
 
