@@ -61,6 +61,37 @@ def _identity(row: dict[str, str]) -> tuple[str, str, str]:
     )
 
 
+def find_catalog_candidates(
+    row: dict[str, str], catalog_rows: list[dict[str, str]]
+) -> dict[str, list[dict[str, str]]]:
+    """Return URL, exact identity, cross-brand name, and fuzzy same-brand candidates.
+
+    Candidate order follows catalog order; callers decide how conservative to be.
+    """
+    brand_key, name_key, _ = _identity(row)
+    url_key = _normalized_url(_field(row, "url"))
+    found: dict[str, list[dict[str, str]]] = {
+        "url": [], "brand_name": [], "name_other_brand": [], "fuzzy_brand": []
+    }
+    for candidate in catalog_rows:
+        candidate_brand, candidate_name, _ = _identity(candidate)
+        urls = [_normalized_url(_field(candidate, "url"))]
+        urls.extend(
+            _normalized_url(value)
+            for value in str(candidate.get("merchantUrls", "")).split("|")
+        )
+        if url_key and url_key in urls:
+            found["url"].append(candidate)
+        if brand_key and name_key and candidate_brand == brand_key and candidate_name == name_key:
+            found["brand_name"].append(candidate)
+        if name_key and candidate_name == name_key and candidate_brand and candidate_brand != brand_key:
+            found["name_other_brand"].append(candidate)
+        if brand_key and candidate_brand == brand_key and candidate_name:
+            if candidate_name != name_key and SequenceMatcher(None, name_key, candidate_name).ratio() >= _FUZZY_NAME_THRESHOLD:
+                found["fuzzy_brand"].append(candidate)
+    return found
+
+
 def _report_row(
     row: dict[str, str],
     *,
@@ -102,20 +133,6 @@ def compare_with_catalog(
         if _field(row, "status").casefold() not in {"failed", "blocked"}
     ]
 
-    by_brand_name: dict[tuple[str, str], list[dict[str, str]]] = {}
-    by_brand: dict[str, list[dict[str, str]]] = {}
-    by_name: dict[str, list[dict[str, str]]] = {}
-    catalog_urls: dict[str, dict[str, str]] = {}
-    for row in catalog_rows:
-        brand_key, name_key, _ = _identity(row)
-        if brand_key and name_key:
-            by_brand_name.setdefault((brand_key, name_key), []).append(row)
-            by_brand.setdefault(brand_key, []).append(row)
-            by_name.setdefault(name_key, []).append(row)
-        url_key = _normalized_url(_field(row, "url"))
-        if url_key:
-            catalog_urls.setdefault(url_key, row)
-
     new_rows: list[dict[str, str]] = []
     existing_rows: list[dict[str, str]] = []
     review_rows: list[dict[str, str]] = []
@@ -130,14 +147,14 @@ def compare_with_catalog(
             review_rows.append(_report_row(row, reason="missing_brand_or_name"))
             continue
 
-        url_key = _normalized_url(_field(row, "url"))
-        if url_key and url_key in catalog_urls:
+        candidates = find_catalog_candidates(row, catalog_rows)
+        if candidates["url"]:
             existing_rows.append(
-                _report_row(row, reason="same_listing_url", matched=catalog_urls[url_key])
+                _report_row(row, reason="same_listing_url", matched=candidates["url"][0])
             )
             continue
 
-        same_name = by_brand_name.get((brand_key, name_key), [])
+        same_name = candidates["brand_name"]
         if same_name:
             capacity_matches = [
                 candidate
@@ -162,15 +179,15 @@ def compare_with_catalog(
                 )
             continue
 
-        if name_key in by_name:
+        if candidates["name_other_brand"]:
             review_rows.append(
-                _report_row(row, reason="same_name_different_brand", matched=by_name[name_key][0])
+                _report_row(row, reason="same_name_different_brand", matched=candidates["name_other_brand"][0])
             )
             continue
 
         close_matches = [
             (SequenceMatcher(None, name_key, _identity(candidate)[1]).ratio(), candidate)
-            for candidate in by_brand.get(brand_key, [])
+            for candidate in candidates["fuzzy_brand"]
             if _identity(candidate)[1]
         ]
         close_matches = [item for item in close_matches if item[0] >= _FUZZY_NAME_THRESHOLD]

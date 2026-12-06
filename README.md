@@ -36,6 +36,80 @@ uv run datascraper scrape sephora --input inputs/legacy/sephora_products_v2.csv 
 
 Use `uv run datascraper --help` or `uv run datascraper scrape --help` for options. `datascraper scrape` uses the full v1 sources; `datascraper refresh prices` uses the price-only v2 sources. The discovery output schema is in `datascraper.models`.
 
+## Local product review UI
+
+The local review app uses Bun, Next.js App Router, React, TypeScript, and Tailwind,
+following Clearup's frontend conventions. It reviews existing scraper outputs;
+scrape buttons and background jobs are a later milestone.
+
+```bash
+bun --cwd frontend install
+bun --cwd frontend run dev
+```
+
+Open `http://127.0.0.1:3001`. The app listens on loopback only. Python and `uv`
+must be available on the server's PATH. Set `CLEARUP_DATABASE_URL` and
+`CLEARUP_DB_CA_CERT` in the launching shell to read the current catalog, and
+`R2_PUBLIC_BASE_URL` to validate import-ready image URLs. If using the repo's
+gitignored `.env`, export its values in the shell before starting the app; the
+Python bridge does not load it automatically. Credentials remain server-side.
+
+1. Create a named batch by uploading a scraper CSV. Optionally upload a saved
+   catalog snapshot JSON from the bridge below to review offline.
+2. Select a product and a catalog match, then choose current or scraped values.
+   Choices save immediately. Approve, skip, or leave each row pending.
+3. Reopen any batch from the sidebar to resume. Inputs and decisions are stored
+   under `outputs/workspace/batches/`; changing the original CSV has no effect.
+4. Export approved rows as a complete Clearup import CSV. Export always reads
+   a fresh live catalog, including for batches started from an uploaded snapshot.
+   Changed products reopen for review before export. Failed or unprepared rows
+   cannot be approved; new rows still need enrichment provenance and R2 images
+   from the existing preparation commands.
+
+Existing product names/brands and manually curated skin types are preserved.
+The app never imports into Clearup or uploads images. CSV handoff remains manual;
+catalog changes after export still need checking before an eventual import.
+
+Frontend checks: `bun --cwd frontend run test`, `bun --cwd frontend run lint`,
+and `bun --cwd frontend run build`.
+
+## Local product review bridge
+
+The browser app calls this Python JSON bridge through thin Next.js API routes.
+No Python web server or new Python dependencies are required. Existing scraper
+commands and Clearup CSV import fields are unchanged.
+
+With `CLEARUP_DATABASE_URL` and `CLEARUP_DB_CA_CERT` set as described under price
+refresh, capture the catalog using the existing read-only role:
+
+```bash
+uv run python -m datascraper.workspace snapshot --output outputs/workspace/sample/catalog.json
+uv run python -m datascraper.workspace compare --input outputs/runs/yesstyle_manual/products.csv --snapshot outputs/workspace/sample/catalog.json --output outputs/workspace/sample/comparison.json
+```
+
+Relative paths resolve from this repository's root. Output files are created
+exclusively: use a new filename for a new snapshot or comparison. Comparison
+works offline against a saved snapshot; it does not fetch newer Clearup values.
+
+Snapshots contain `schemaVersion`, `capturedAt`, and `products`, including product
+IDs, native array/null values, and nested merchant offers. Products without offers
+are included. The snapshot contains catalog data only, never database credentials.
+
+The comparison returns `counts` and `rows`. Each row has a stable record number
+(`rowId` within this input), the original `scraped` values, a `classification`
+(`new`, `existing`, or `review`), a `reason`, and all plausible `candidates`.
+Each candidate includes its full catalog `product`, matching `merchantListings`,
+and field `differences` containing `current` and `scraped` values. Prices are
+compared only against an unambiguous matching CA/CAD merchant offer, never the
+product's aggregate price. Duplicate identities, missing/conflicting capacities,
+and unsuccessful scrapes remain for review. No values are merged or approved.
+
+Successful commands emit one JSON value on stdout; `snapshot` returns its saved
+path, timestamp, and product count, while `compare` returns the full comparison
+(even when `--output` is used). Runtime failures emit `{"error":{"code":...,"message":...}}`
+on stderr with a nonzero exit code. Argument usage errors use standard argparse
+messages. Neither command writes to Clearup, uploads images, or changes its inputs.
+
 ## Discover YesStyle products from brand pages
 
 Create a seed CSV with `brand,listingUrl` columns. The bounded Apify crawl writes a separate `brand,url` CSV; inspect it before passing it to the local Playwright scraper. `--max-pages` applies to each brand URL. Set `APIFY_TOKEN` in the shell; the CLI does not load `.env` automatically. Compact run manifests are saved beside the URL CSV under `apify/`, with dataset IDs for replay. Full page content remains in Apify.
