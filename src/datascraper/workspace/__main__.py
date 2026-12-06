@@ -10,6 +10,7 @@ import psycopg
 from datascraper.workspace.catalog import create_snapshot, load_snapshot, save_snapshot, write_json
 from datascraper.workspace.batches import RevisionConflict, create_batch, decide_batch, get_batch, list_batches
 from datascraper.workspace.export import StaleReview, export_batch
+from datascraper.workspace.jobs import JobError
 from datascraper.workspace.review import compare_snapshot
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -37,10 +38,44 @@ def main() -> int:
     decide_parser.add_argument("--batch-id", required=True)
     export_parser = commands.add_parser("batch-export", help="Export approved rows after fresh catalog validation")
     export_parser.add_argument("--batch-id", required=True)
+    commands.add_parser("run-list", help="List scrape runs")
+    commands.add_parser("run-create", help="Start a detached scrape run from JSON on stdin")
+    get_run_parser = commands.add_parser("run-get", help="Read a scrape run")
+    get_run_parser.add_argument("--run-id", required=True)
+    retry_run_parser = commands.add_parser("run-retry", help="Retry failed or unfinished products")
+    retry_run_parser.add_argument("--run-id", required=True)
+    review_run_parser = commands.add_parser("run-review", help="Copy scrape results into product review")
+    review_run_parser.add_argument("--run-id", required=True)
+    worker_parser = commands.add_parser("run-worker", help=argparse.SUPPRESS)
+    worker_parser.add_argument("--run-id", required=True)
     args = parser.parse_args()
 
     try:
-        if args.command == "snapshot":
+        if args.command == "run-worker":
+            from datascraper.workspace.jobs import run_worker
+
+            return run_worker(args.run_id)
+        if args.command == "run-list":
+            from datascraper.workspace.jobs import list_runs
+
+            response = list_runs()
+        elif args.command == "run-create":
+            from datascraper.workspace.jobs import create_run
+
+            response = create_run(_read_stdin_json())
+        elif args.command == "run-get":
+            from datascraper.workspace.jobs import get_run
+
+            response = get_run(args.run_id)
+        elif args.command == "run-retry":
+            from datascraper.workspace.jobs import retry_run
+
+            response = retry_run(args.run_id)
+        elif args.command == "run-review":
+            from datascraper.workspace.jobs import review_run
+
+            response = review_run(args.run_id, _read_stdin_json())
+        elif args.command == "snapshot":
             result = create_snapshot()
             save_snapshot(result, args.output)
             response = {
@@ -65,11 +100,15 @@ def main() -> int:
             response = export_batch(args.batch_id, request.get("revision"))
     except RevisionConflict as exc:
         error = {"code": "revision_conflict", "message": str(exc)}
+    except JobError as exc:
+        error = {"code": exc.code, "message": str(exc)}
     except StaleReview as exc:
         error = {"code": "stale_review", "message": str(exc)}
     except FileNotFoundError as exc:
         if args.command.startswith("batch-"):
             error = {"code": "not_found", "message": "Batch not found"}
+        elif args.command.startswith("run-"):
+            error = {"code": "not_found", "message": "Run not found"}
         else:
             error = {"code": "invalid_input", "message": str(exc)}
     except psycopg.Error:
@@ -79,8 +118,9 @@ def main() -> int:
             "message": "Could not read the Clearup catalog. Check the read-only connection settings.",
         }
     except OSError as exc:
-        if args.command.startswith("batch-"):
-            error = {"code": "storage_error", "message": "Could not read or save the local review batch."}
+        if args.command.startswith(("batch-", "run-")):
+            subject = "scrape run" if args.command.startswith("run-") else "review batch"
+            error = {"code": "storage_error", "message": f"Could not read or save the local {subject}."}
         else:
             error = {"code": "invalid_input", "message": str(exc)}
     except (ValueError, json.JSONDecodeError) as exc:

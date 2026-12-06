@@ -39,8 +39,8 @@ Use `uv run datascraper --help` or `uv run datascraper scrape --help` for option
 ## Local product review UI
 
 The local review app uses Bun, Next.js App Router, React, TypeScript, and Tailwind,
-following Clearup's frontend conventions. It reviews existing scraper outputs;
-scrape buttons and background jobs are a later milestone.
+following Clearup's frontend conventions. It starts local scrapes and lets you
+review their results against Clearup before exporting approved product data.
 
 ```bash
 bun --cwd frontend install
@@ -50,17 +50,30 @@ bun --cwd frontend run dev
 Open `http://127.0.0.1:3001`. The app listens on loopback only. Python and `uv`
 must be available on the server's PATH. Set `CLEARUP_DATABASE_URL` and
 `CLEARUP_DB_CA_CERT` in the launching shell to read the current catalog, and
-`R2_PUBLIC_BASE_URL` to validate import-ready image URLs. If using the repo's
-gitignored `.env`, export its values in the shell before starting the app; the
-Python bridge does not load it automatically. Credentials remain server-side.
+`R2_PUBLIC_BASE_URL` to validate import-ready image URLs. The UI's Python commands
+automatically load the repo-root gitignored `.env`; `frontend/.env` is not needed.
+Already exported shell settings take precedence. Credentials remain server-side.
+Standalone CLI commands still require exported settings or `uv run --env-file .env`.
 
-1. Create a named batch by uploading a scraper CSV. Optionally upload a saved
-   catalog snapshot JSON from the bridge below to review offline.
-2. Select a product and a catalog match, then choose current or scraped values.
+1. Open **Scrape products** (`/runs`), choose YesStyle or Sephora, and enter the
+   products to fetch. YesStyle accepts brand/product names or product URLs;
+   Sephora accepts Canadian product URLs. Run names are optional.
+2. Click **Start scrape** and follow its saved progress and logs. One UI scrape
+   runs at a time. The background process continues if you close the browser or
+   restart the frontend; a stopped process is marked interrupted when detected.
+   Your computer must stay running for scraping to continue.
+3. Use **Retry failed or unfinished** for a separate linked attempt containing only
+   unsuccessful inputs. Original results and successful rows are retained.
+4. Click **Review results** on a finished run with successful products. This
+   copies its results into a review batch. You can also upload an existing
+   **Product data file (.csv)** directly on **Review products**. A saved Clearup
+   catalog JSON can be supplied under the advanced option for offline review;
+   otherwise the app reads the current catalog using the read-only connection.
+5. Select a product and a catalog match, then choose current or scraped values.
    Choices save immediately. Approve, skip, or leave each row pending.
-3. Reopen any batch from the sidebar to resume. Inputs and decisions are stored
+6. Reopen any batch from the sidebar to resume. Inputs and decisions are stored
    under `outputs/workspace/batches/`; changing the original CSV has no effect.
-4. Export approved rows as a complete Clearup import CSV. Export always reads
+7. Export approved rows as a complete Clearup import CSV. Export always reads
    a fresh live catalog, including for batches started from an uploaded snapshot.
    Changed products reopen for review before export. Failed or unprepared rows
    cannot be approved; new rows still need enrichment provenance and R2 images
@@ -69,6 +82,15 @@ Python bridge does not load it automatically. Credentials remain server-side.
 Existing product names/brands and manually curated skin types are preserved.
 The app never imports into Clearup or uploads images. CSV handoff remains manual;
 catalog changes after export still need checking before an eventual import.
+
+Scrape attempts live under `outputs/workspace/runs/<run-id>/`: the input CSV,
+scraped `products.csv`, logs, and a `run.json` record. Completed, partially
+successful, failed, and interrupted runs stay in history. Progress counts come
+from saved result rows, not merely the command's exit code. Review batches are
+separate copies, so retrying cannot change products you are already reviewing.
+YesStyle name searches still use the first search result; verify the merchant
+page and size during review. Skin-type enrichment and R2 preparation continue
+to use their existing commands.
 
 Frontend checks: `bun --cwd frontend run test`, `bun --cwd frontend run lint`,
 and `bun --cwd frontend run build`.

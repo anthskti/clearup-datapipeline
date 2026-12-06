@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { reviewApi } from "@/lib/review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,7 +92,9 @@ export default function ReviewPage() {
     reviewApi.listBatches().then((items) => {
       if (!active) return;
       setBatches(items);
-      if (items[0]) void openBatch(items[0].id);
+      const requestedBatch = new URLSearchParams(window.location.search).get("batch");
+      if (requestedBatch) void openBatch(requestedBatch);
+      else if (items[0]) void openBatch(items[0].id);
       else setLoading(false);
     }).catch((reason: unknown) => { if (active) { setError(reason instanceof Error ? reason.message : "Could not load batches."); setLoading(false); } });
     return () => { active = false; };
@@ -188,6 +191,7 @@ export default function ReviewPage() {
   return <div className="app-shell">
     <aside className="sidebar">
       <a href="#review" aria-label="Clearup catalog review" style={{ display: "block", margin: "0 8px 26px", textDecoration: "none", color: "var(--brand)", fontWeight: 800, fontSize: 20 }}>clearup <span style={{ color: "#667987", fontWeight: 500 }}>review</span></a>
+      <nav style={{ display: "grid", gap: 8, margin: "0 8px 22px" }}><Link href="/runs">Scrape products</Link><Link href="/">Review products</Link></nav>
       <div className="small-label" style={{ padding: "0 8px 10px" }}>Batch history</div>
       <div className="history-list">
         {batches.map((item) => <button key={item.id} disabled={busy || loading} className="history-item" onClick={() => void openBatch(item.id)} aria-current={batch?.id === item.id ? "page" : undefined} style={{ textAlign: "left", padding: "10px 9px", border: batch?.id === item.id ? "1px solid #c8e3f5" : "1px solid transparent", borderRadius: 7, background: batch?.id === item.id ? "#e8f6ff" : "transparent", color: "inherit" }}>
@@ -206,8 +210,8 @@ export default function ReviewPage() {
 
       <form onSubmit={submitBatch} className="panel batch-form">
         <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 600 }}>Batch name <Input disabled={busy || loading} value={batchName} onChange={(event) => setBatchName(event.target.value)} placeholder="e.g. YesStyle December" /></label>
-        <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 600 }}>Scraper CSV <Input ref={fileInput} disabled={busy || loading} type="file" accept=".csv,text/csv" required onChange={(event) => setCsvFile(event.target.files?.[0] ?? null)} /></label>
-        <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 600 }}>Catalog snapshot <Input ref={snapshotInput} disabled={busy || loading} type="file" accept=".json,application/json" onChange={(event) => setSnapshotFile(event.target.files?.[0] ?? null)} /><span style={{ color: "var(--muted)", fontWeight: 400, fontSize: 13 }}>Optional · otherwise fetch current catalog</span></label>
+        <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 600 }}>Product data file (.csv) <Input ref={fileInput} disabled={busy || loading} type="file" accept=".csv,text/csv" required onChange={(event) => setCsvFile(event.target.files?.[0] ?? null)} /><span style={{ color: "var(--muted)", fontWeight: 400, fontSize: 13 }}>Scraped product rows to compare with Clearup.</span></label>
+        <details style={{ fontSize: 14 }}><summary>Use a saved Clearup catalog (advanced)</summary><label style={{ display: "grid", gap: 6, marginTop: 8, fontWeight: 600 }}>Catalog snapshot <Input ref={snapshotInput} disabled={busy || loading} type="file" accept=".json,application/json" onChange={(event) => setSnapshotFile(event.target.files?.[0] ?? null)} /><span style={{ color: "var(--muted)", fontWeight: 400, fontSize: 13 }}>Optional copy for offline comparison. Otherwise the current catalog is fetched live.</span></label></details>
         <Button variant="primary" type="submit" disabled={!csvFile || busy || loading}>{busy ? "Working…" : "Create batch"}</Button>
       </form>
 
@@ -279,7 +283,7 @@ export default function ReviewPage() {
       <p style={{ margin: "12px 2px", color: "var(--muted)", fontSize: 13 }}>Review snapshot captured {formatDate(batch.comparison.snapshotCapturedAt)}. Export rechecks approvals against a fresh catalog snapshot.</p>
       </>}
 
-      {!batch && !loading && <section className="panel" style={{ maxWidth: 700, margin: "34px auto", padding: "38px 24px", textAlign: "center" }}><div style={{ width: 48, height: 48, margin: "0 auto 14px", display: "grid", placeItems: "center", borderRadius: 12, background: "var(--pale-blue)", color: "var(--brand)", fontSize: 24 }}>↗</div><h2 style={{ margin: "0 0 8px", fontSize: 21 }}>Start with a scraper CSV</h2><p style={{ maxWidth: 430, margin: "0 auto", color: "var(--muted)", lineHeight: 1.55, fontSize: 14 }}>Create a batch to compare each scraped product with the latest Clearup catalog. You can attach a catalog snapshot when you need to review against a fixed point in time.</p></section>}
+      {!batch && !loading && <section className="panel" style={{ maxWidth: 700, margin: "34px auto", padding: "38px 24px", textAlign: "center" }}><div style={{ width: 48, height: 48, margin: "0 auto 14px", display: "grid", placeItems: "center", borderRadius: 12, background: "var(--pale-blue)", color: "var(--brand)", fontSize: 24 }}>↗</div><h2 style={{ margin: "0 0 8px", fontSize: 21 }}>Review product data</h2><p style={{ maxWidth: 430, margin: "0 auto", color: "var(--muted)", lineHeight: 1.55, fontSize: 14 }}>Upload product rows from a CSV to compare them with the Clearup catalog. To start a scrape without preparing a file, use <Link href="/runs">Scrape products</Link>. Run data is saved locally in the workspace.</p></section>}
     </main>
   </div>;
 }

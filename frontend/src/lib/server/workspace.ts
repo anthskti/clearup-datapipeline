@@ -31,9 +31,11 @@ export class WorkspaceCliError extends Error {
 export async function runWorkspace<T>(args: string[], input?: unknown, timeoutMs = 120_000): Promise<T> {
   const stdin = input === undefined ? undefined : Buffer.from(JSON.stringify(input), "utf8");
   if (stdin && stdin.length > MAX_STDIN) throw new WorkspaceCliError({ code: "invalid_input", message: "Request payload is too large" }, null);
+  const envFile = path.join(repoRoot, ".env");
+  const command = ["run", ...(existsSync(envFile) ? ["--env-file", envFile] : []), "python", "-m", "datascraper.workspace", ...args];
 
   return new Promise<T>((resolve, reject) => {
-    const child = spawn("uv", ["run", "python", "-m", "datascraper.workspace", ...args], {
+    const child = spawn("uv", command, {
       cwd: repoRoot,
       shell: false,
       env: process.env,
@@ -88,7 +90,7 @@ export async function runWorkspace<T>(args: string[], input?: unknown, timeoutMs
 
 export function errorStatus(error: unknown): { status: number; body: { error: WorkspaceError } } {
   if (error instanceof WorkspaceCliError) {
-    const status = ({ revision_conflict: 409, stale_review: 409, invalid_input: 400, not_found: 404, database_error: 503 } as Record<string, number>)[error.error.code] ?? 500;
+    const status = ({ revision_conflict: 409, stale_review: 409, run_active: 409, run_not_finished: 409, invalid_input: 400, not_found: 404, database_error: 503 } as Record<string, number>)[error.error.code] ?? 500;
     return { status, body: { error: error.error } };
   }
   return { status: 500, body: { error: { code: "internal_error", message: "Request failed" } } };

@@ -108,6 +108,8 @@ def _row_output(data: dict[str, Any], item: dict[str, Any], decision: dict[str, 
         elif field == "instructions" and isinstance(value, (list, tuple)):
             sentences = [str(v).strip() for v in value if str(v).strip()]
             out[field] = " ".join(sentence if sentence.endswith((".", "!", "?")) else sentence + "." for sentence in sentences)
+        elif field == "averageRating" and _missing(value):
+            out[field] = ""
         else:
             out[field] = str(value if value is not None else "")
     if current_price_listing:
